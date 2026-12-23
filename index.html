@@ -7,7 +7,7 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header class="top"><div class="brand"><span class="mark">案</span><div>案件追蹤工作台<small>CASE WORKSPACE</small></div></div><span class="local">● 本機工作區</span></header>
+<header class="top"><div class="brand"><span class="mark">案</span><div>案件追蹤工作台<small>CASE WORKSPACE</small></div></div><span class="local" id="connection">● 連線中</span></header>
 <main>
 <section class="intro"><div><div class="eyebrow">工作總覽</div><h1>案件追蹤</h1><p>掌握案件進度、負責人與重要期限。</p></div><button class="primary" id="add">＋ 新增案件</button></section>
 <section class="stats" id="stats" aria-label="案件統計"></section>
@@ -15,7 +15,7 @@
 <div class="filters"><input id="search" type="search" placeholder="搜尋案件名稱、編號或負責人" aria-label="搜尋案件"><select id="statusFilter" aria-label="依狀態篩選"><option value="">所有狀態</option></select><select id="sort" aria-label="排序方式"><option value="due">期限由近到遠</option><option value="new">最近新增</option></select></div>
 <div class="tablewrap"><table><thead><tr><th>案件</th><th>狀態</th><th>負責人</th><th>截止日期</th><th>操作</th></tr></thead><tbody id="rows"></tbody></table></div>
 <div id="empty" class="empty" hidden><div class="emptyicon">▤</div><h3>沒有符合的案件</h3><p>新增案件開始追蹤，或調整搜尋條件。</p></div>
-</section><footer>資料儲存在此瀏覽器中。建議定期匯出備份。</footer>
+</section><footer>案件儲存在共用伺服器，每 5 秒更新一次。建議定期匯出備份。</footer>
 </main>
 <dialog id="editor"><form id="caseForm"><div class="dialoghead"><h2 id="formTitle">新增案件</h2><button type="button" id="close" class="icon" aria-label="關閉">×</button></div>
 <label>案件名稱 <input id="name" required maxlength="100" placeholder="例如：年度合約審查"></label>

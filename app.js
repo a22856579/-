@@ -5,12 +5,8 @@ const states = {
   "待回覆": ["#fff1d6", "#915900"],
   "已完成": ["#e1f4e9", "#246b43"]
 };
-const key = "case-workspace-v1";
-let cases = [], editing = null, selected = null;
-try {
-  const saved = JSON.parse(localStorage.getItem(key) || "[]");
-  if (Array.isArray(saved)) cases = saved.filter(valid);
-} catch { alert("無法讀取本機資料，請檢查瀏覽器儲存設定。"); }
+let cases = [], editing = null, selected = null, editingRevision = null;
+let requestPending = false;
 function valid(c) {
   return c && typeof c.id === "string" && typeof c.name === "string" &&
     typeof c.number === "string" && typeof c.owner === "string" &&
@@ -18,12 +14,32 @@ function valid(c) {
     (!c.due || /^\d{4}-\d{2}-\d{2}$/.test(c.due)) &&
     typeof c.notes === "string" && Number.isFinite(c.created);
 }
-function save(next) {
-  try { localStorage.setItem(key, JSON.stringify(next)); }
-  catch { alert("儲存失敗，請檢查瀏覽器儲存空間或設定。"); return false; }
-  cases = next;
-  render();
-  return true;
+async function refresh() {
+  if (requestPending) return;
+  requestPending = true;
+  try {
+    const res = await fetch("/api/cases", {cache:"no-store"});
+    if (!res.ok) throw Error();
+    const data = await res.json();
+    if (!Array.isArray(data)) throw Error();
+    cases = data.filter(valid);
+    $("connection").textContent = "● 已連線 · 自動同步";
+    render();
+  } catch {
+    $("connection").textContent = "● 連線失敗";
+  } finally { requestPending = false; }
+}
+async function send(method, path, data) {
+  try {
+    const res = await fetch(path, {method, headers:{"Content-Type":"application/json"}, body:JSON.stringify(data)});
+    const result = await res.json();
+    if (!res.ok) throw Error(result.error || "儲存失敗");
+    await refresh();
+    return result;
+  } catch (e) {
+    alert(e.message || "連線失敗，請稍後再試。");
+    return null;
+  }
 }
 function uid() { return globalThis.crypto?.randomUUID?.() || Date.now() + "-" + Math.random().toString(36).slice(2); }
 function today() {
@@ -74,8 +90,8 @@ function render() {
     const due=el("td",c.due || "未設定",overdue(c)?"late":soon(c)?"soon":"");
     if(overdue(c)) due.append(el("div","已逾期","caseid"));
     const ops=el("td");
-    ops.append(button("編輯","rowbtn",()=>openEditor(c.id)),button("刪除","rowbtn delete",()=>{
-      if(confirm(`確定刪除「${c.name}」？此操作無法復原。`)) save(cases.filter(x=>x.id!==c.id));
+    ops.append(button("編輯","rowbtn",()=>openEditor(c.id)),button("刪除","rowbtn delete",async()=>{
+      if(confirm(`確定刪除「${c.name}」？此操作無法復原。`)) await send("DELETE","/api/cases/"+encodeURIComponent(c.id),{revision:c.revision});
     }));
     tr.append(name,st,el("td",c.owner||"未指派"),due,ops); $("rows").append(tr);
   }
@@ -84,6 +100,7 @@ function render() {
 function openEditor(id=null) {
   editing=id;
   const c=cases.find(x=>x.id===id);
+  editingRevision=c?.revision ?? null;
   $("caseForm").reset(); $("formTitle").textContent=c?"編輯案件":"新增案件";
   for(const field of ["name","number","owner","due","notes"]) $(field).value=c?.[field]||"";
   $("status").value=c?.status||"待處理";
@@ -93,20 +110,28 @@ function showDetail(id) {
   const c=cases.find(x=>x.id===id); if(!c)return;
   selected=id;
   const dl=el("dl");
-  for(const [label,value] of [["案件名稱",c.name],["案件編號",c.number],["狀態",c.status],["負責人",c.owner||"未指派"],["截止日期",c.due||"未設定"],["備註",c.notes||"無"]]) {
+  const updated=c.updated ? new Date(c.updated).toLocaleString("zh-TW") : "未記錄";
+  for(const [label,value] of [["案件名稱",c.name],["案件編號",c.number],["狀態",c.status],["負責人",c.owner||"未指派"],["截止日期",c.due||"未設定"],["更新時間",updated],["備註",c.notes||"無"]]) {
     dl.append(el("dt",label),el("dd",value));
   }
   $("detailBody").replaceChildren(dl); $("detail").showModal();
 }
-$("caseForm").onsubmit=e=>{
+$("caseForm").onsubmit=async e=>{
   e.preventDefault();
   const name=$("name").value.trim(); if(!name){$("name").focus();return;}
   const old=cases.find(c=>c.id===editing);
-  const id=old?.id||uid();
+  const id=editing||uid();
   const c={id,name,number:$("number").value.trim()||old?.number||"CASE-"+id.slice(0,8).toUpperCase(),
     owner:$("owner").value.trim(),status:$("status").value,due:$("due").value,
     notes:$("notes").value.trim(),created:old?.created||Date.now()};
-  if(save(old?cases.map(x=>x.id===id?c:x):[...cases,c])) $("editor").close();
+  const submit=$("caseForm").querySelector('[type="submit"]');
+  submit.disabled=true;
+  try {
+    const result=editing
+      ? await send("PUT","/api/cases/"+encodeURIComponent(id),{...c,revision:editingRevision})
+      : await send("POST","/api/cases",c);
+    if(result) $("editor").close();
+  } finally { submit.disabled=false; }
 };
 $("add").onclick=()=>openEditor();
 $("close").onclick=$("cancel").onclick=()=>$("editor").close();
@@ -124,8 +149,14 @@ $("file").onchange=async()=>{
   try {
     const data=JSON.parse(await f.text());
     if(!Array.isArray(data)||!data.every(valid)||new Set(data.map(c=>c.id)).size!==data.length) throw Error();
-    if(confirm("匯入將取代目前案件資料。確定繼續？")) save(data);
+    if(confirm("匯入將新增尚未存在的案件，現有案件會保留。確定繼續？")) {
+      const result=await send("POST","/api/cases",data);
+      if(result) alert(`已新增 ${result.added} 筆案件。`);
+    }
   } catch { alert("檔案格式不正確，請選擇此工作台匯出的 JSON 備份。"); }
   finally { $("file").value=""; }
 };
 render();
+refresh();
+setInterval(refresh, 5000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden) refresh();});
