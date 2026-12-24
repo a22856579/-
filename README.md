@@ -1,23 +1,25 @@
-# 案件追蹤工作台
+# 本機案件追蹤工作台
 
-網頁提供案件新增、修改與共用清單。GitHub Pages 可繼續使用原網址。
+在電腦開啟白底工作台，透過 GitHub CLI 讀寫 `a22856579/-` 的 Issues。每次儲存會直接送到 GitHub，清單每 30 秒重新讀取。
 
-## 目前狀態
+## 第一次使用 Windows
 
-`config.js` 的共用服務網址尚未填入。此時網頁只讀取公開 GitHub Issues，儲存按鈕停用。線上版本尚未更新。
+1. 安裝 [Node.js LTS](https://nodejs.org/en/download)。
+2. 安裝 [GitHub CLI](https://cli.github.com/)。
+3. 在終端機執行 `gh auth login`，依 GitHub CLI 的登入流程登入具有此儲存庫使用權的帳號。Chrome 已登入不代表 CLI 已登入。
+4. 雙擊 `start-local.bat`。
+5. 在瀏覽器開啟 http://127.0.0.1:8000/ 。
 
-## 共用服務介面
+保持啟動視窗開啟。關閉視窗即可停止本機工作台。
 
-共用服務須將資料讀寫至 `a22856579/-` 的 GitHub Issues，並提供下列端點。部署完成後，在 `config.js` 填入服務的基礎網址。
+## 使用範圍
 
-- GET /issues 回傳 Issue 陣列，每筆包含 number、title、body、state、updated_at。state 為 open 或 closed。
-- POST /issues 接收 title、body、state，建立案件。成功時回傳成功狀態碼。
-- PATCH /issues/{number} 接收 title、body、state、updated_at。若案件版本已變更，回傳 409。
+每台電腦可各自啟動，資料共用於 GitHub Issues。此版本的本機網址只在該電腦上可開啟，手機無法直接開啟這個 localhost 網址。其他人也可使用 GitHub Issues 頁面操作。
 
-網頁會每 30 秒重新讀取共用清單。服務需支援從 GitHub Pages 網址使用瀏覽器呼叫。服務的建立與部署尚未完成。
+GitHub Pages 的原網址尚未接上本機服務。請勿將 `server.js` 當成 Pages 上的後端使用。公開 Issues 內容可能被任何人看到。
 
-## 發佈檔案
+## 問題排查
 
-將 index.html、app.js、config.js、style.css 放在 GitHub Pages 發佈來源。共用服務未就緒前，網頁無法回傳修改。
-
-公開 Issues 的內容可被其他人看到，請勿放入機密資料。
+- 找不到 node 或 gh：安裝後重新開啟啟動視窗。
+- 讀取或儲存失敗：確認 GitHub CLI 已登入且帳號可使用該儲存庫。
+- 案件已被他人更新：保留目前編輯內容，重新讀取後比對。

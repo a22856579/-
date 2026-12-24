@@ -1,78 +1,91 @@
-// Shared case workspace. Requires Node.js 24 or newer.
+// Local case workspace. GitHub operations use the installed GitHub CLI.
 const http = require("node:http");
 const fs = require("node:fs");
 const path = require("node:path");
-const { DatabaseSync } = require("node:sqlite");
-const db = new DatabaseSync(process.env.CASE_DB || path.join(__dirname, "cases.sqlite3"));
-db.exec("CREATE TABLE IF NOT EXISTS cases (id TEXT PRIMARY KEY, data TEXT NOT NULL, revision INTEGER NOT NULL)");
-const states = new Set(["待處理", "處理中", "待回覆", "已完成"]);
-const files = {
-  "/": ["index.html", "text/html"], "/index.html": ["index.html", "text/html"],
-  "/style.css": ["style.css", "text/css"], "/app.js": ["app.js", "text/javascript"]
-};
-function validate(c) {
-  const limits = {id:100, name:100, number:40, owner:60, due:10, notes:5000};
-  if (!c || Object.entries(limits).some(([k,n])=>typeof c[k]!=="string" || c[k].length>n) ||
-      !c.id || !c.name.trim() || !states.has(c.status) || !Number.isFinite(c.created) ||
-      (c.due && (!/^\d{4}-\d{2}-\d{2}$/.test(c.due) || !Number.isFinite(Date.parse(c.due)))))
-    throw Error("案件欄位格式錯誤");
-  return {...Object.fromEntries(Object.keys(limits).map(k=>[k,c[k]])),
-    status:c.status, created:c.created, updated:new Date().toISOString()};
+const {execFile} = require("node:child_process");
+const REPO = "a22856579/-";
+const FILES = {"/":["index.html","text/html"],"/index.html":["index.html","text/html"],
+  "/app.js":["app.js","text/javascript"],"/style.css":["style.css","text/css"]};
+const FIELDS = "number,title,body,state,updatedAt,url,assignees";
+
+function runGh(args, input="") {
+  return new Promise((resolve,reject)=>{
+    const child=execFile("gh",args,{windowsHide:true,encoding:"utf8",maxBuffer:20*1024*1024,timeout:120000},
+      (error,stdout,stderr)=>{
+        if(error) reject(Error(error.code==="ENOENT"
+          ? "找不到 GitHub CLI（gh）。請先安裝並登入。"
+          : stderr.trim() || error.message));
+        else resolve(stdout.trim());
+      });
+    child.stdin.on("error",()=>{});
+    child.stdin.end(input);
+  });
 }
-function reply(res, status, data) {
-  res.writeHead(status, {"Content-Type":"application/json; charset=utf-8", "Cache-Control":"no-store"});
+function normalize(issue) {
+  return {number:issue.number,title:issue.title,body:issue.body||"",
+    state:issue.state.toLowerCase(),updated_at:issue.updatedAt,url:issue.url,
+    assignees:issue.assignees||[]};
+}
+function json(res,status,data) {
+  res.writeHead(status,{"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store"});
   res.end(JSON.stringify(data));
 }
-async function body(req) {
-  let size=0, chunks=[];
-  for await (const chunk of req) {
-    size+=chunk.length;
-    if(size>5000000) throw Error("資料大小超過限制");
+async function readBody(req) {
+  if(!req.headers["content-type"]?.startsWith("application/json")) throw Error("資料格式錯誤");
+  const chunks=[]; let size=0;
+  for await(const chunk of req) {
+    size+=chunk.length; if(size>300000) throw Error("資料過大");
     chunks.push(chunk);
   }
   return JSON.parse(Buffer.concat(chunks).toString("utf8"));
 }
-http.createServer(async (req,res)=>{
-  try {
-    const url=new URL(req.url,"http://localhost").pathname;
-    if(req.method==="GET" && url==="/api/cases") {
-      const rows=db.prepare("SELECT data, revision FROM cases").all();
-      return reply(res,200,rows.map(r=>({...JSON.parse(r.data),revision:r.revision})));
-    }
-    if(req.method==="GET" && Object.hasOwn(files,url)) {
-      const [file,type]=files[url];
-      res.writeHead(200,{"Content-Type":type+"; charset=utf-8"});
-      return res.end(fs.readFileSync(path.join(__dirname,file)));
-    }
-    if(req.method==="POST" && url==="/api/cases") {
-      const input=await body(req);
-      const items=(Array.isArray(input)?input:[input]).map(validate);
-      const insert=db.prepare("INSERT OR IGNORE INTO cases VALUES (?, ?, 1)");
-      let added=0;
-      db.exec("BEGIN");
-      try {
-        for(const c of items) added+=Number(insert.run(c.id,JSON.stringify(c)).changes);
-        db.exec("COMMIT");
-      } catch(e) { db.exec("ROLLBACK"); throw e; }
-      return reply(res,200,{added});
-    }
-    if(["PUT","DELETE"].includes(req.method) && url.startsWith("/api/cases/")) {
-      const id=decodeURIComponent(url.slice("/api/cases/".length)), input=await body(req);
-      if(!Number.isInteger(input.revision)) throw Error("版本格式錯誤");
-      let result;
-      if(req.method==="DELETE") {
-        result=db.prepare("DELETE FROM cases WHERE id=? AND revision=?").run(id,input.revision);
-      } else {
-        const c=validate(input);
-        if(c.id!==id) throw Error("案件編號錯誤");
-        result=db.prepare("UPDATE cases SET data=?, revision=revision+1 WHERE id=? AND revision=?")
-          .run(JSON.stringify(c),id,input.revision);
+function createServer(gh=runGh) {
+  return http.createServer(async(req,res)=>{
+    try {
+      const route=new URL(req.url,"http://localhost").pathname;
+      if(req.method==="GET" && route==="/config.js") {
+        res.writeHead(200,{"Content-Type":"text/javascript; charset=utf-8","Cache-Control":"no-store"});
+        return res.end('window.CASE_API_BASE = "/api";');
       }
-      if(!result.changes) return reply(res,409,{error:"案件已由其他人更新或刪除，請重新開啟後再編輯。"});
-      return reply(res,200,{ok:true});
-    }
-    reply(res,404,{error:"找不到頁面"});
-  } catch(e) { reply(res,400,{error:e.message || "資料格式錯誤"}); }
-}).listen(Number(process.env.PORT || 8000),"0.0.0.0",()=>{
-  console.log("案件工作台已啟動，連接埠 "+(process.env.PORT || 8000));
-});
+      if(req.method==="GET" && Object.hasOwn(FILES,route)) {
+        const [file,type]=FILES[route];
+        res.writeHead(200,{"Content-Type":type+"; charset=utf-8"});
+        return res.end(fs.readFileSync(path.join(__dirname,file)));
+      }
+      if(req.method==="GET" && route==="/api/issues") {
+        const list=JSON.parse(await gh(["issue","list","--repo",REPO,"--state","all","--limit","1000","--json",FIELDS]));
+        return json(res,200,list.map(normalize));
+      }
+      const match=route.match(/^\/api\/issues\/(\d+)$/);
+      if((req.method==="POST" && route==="/api/issues") || (req.method==="PATCH" && match)) {
+        const data=await readBody(req);
+        if(typeof data.title!=="string" || !data.title.trim() || data.title.length>256 ||
+          typeof data.body!=="string" || data.body.length>60000 || !["open","closed"].includes(data.state))
+          return json(res,400,{error:"案件欄位格式錯誤。"});
+        if(req.method==="POST") {
+          const url=await gh(["issue","create","--repo",REPO,"--title",data.title.trim(),"--body-file","-"],data.body);
+          if(data.state==="closed") {
+            try { await gh(["issue","close",url,"--repo",REPO]); }
+            catch(e) { return json(res,200,{url,warning:"案件已建立，但結案狀態未更新："+e.message}); }
+          }
+          return json(res,201,{url});
+        }
+        const number=match[1];
+        const current=JSON.parse(await gh(["issue","view",number,"--repo",REPO,"--json",FIELDS]));
+        if(current.updatedAt!==data.updated_at)
+          return json(res,409,{error:"案件已被其他人修改。請保留內容並重新讀取比對。"});
+        await gh(["issue","edit",number,"--repo",REPO,"--title",data.title.trim(),"--body-file","-"],data.body);
+        if(current.state.toLowerCase()!==data.state) {
+          try { await gh(["issue",data.state==="closed"?"close":"reopen",number,"--repo",REPO]); }
+          catch(e) { return json(res,200,{url:current.url,warning:"內容已更新，但結案狀態未更新："+e.message}); }
+        }
+        return json(res,200,{url:current.url});
+      }
+      json(res,404,{error:"找不到頁面。"});
+    } catch(e) { json(res,400,{error:e.message||"操作失敗。"}); }
+  });
+}
+if(require.main===module) {
+  createServer().listen(8000,"127.0.0.1",()=>console.log("案件工作台：http://127.0.0.1:8000/"));
+}
+module.exports={createServer,normalize};

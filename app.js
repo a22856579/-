@@ -50,7 +50,10 @@ async function refresh() {
     let all=[];
     if(relay) {
       const r=await fetch(relay+"/issues",{cache:"no-store"});
-      if(!r.ok)throw Error("共用服務讀取失敗。");
+      if(!r.ok) {
+        const detail=await r.json().catch(()=>({}));
+        throw Error(detail.error||"共用服務讀取失敗。");
+      }
       all=await r.json();
       if(!Array.isArray(all))throw Error("共用服務回傳格式錯誤。");
     } else {
@@ -99,8 +102,10 @@ $("form").onsubmit=async e=>{
       method:editing?"PATCH":"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)
     });
     if(r.status===409)throw Error("案件已被其他人修改。請保留內容，關閉後重新讀取比對。");
-    if(!r.ok)throw Error("同步失敗，請稍後重試。");
+    const result=await r.json().catch(()=>({}));
+    if(!r.ok)throw Error(result.error||"同步失敗，請稍後重試。");
     $("editor").close(); await refresh();
+    if(result.warning)alert(result.warning);
   } catch(e) { $("formMessage").textContent=e.message; }
   finally { $("save").disabled=false; }
 };
