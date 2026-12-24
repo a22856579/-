@@ -1,31 +1,28 @@
 const $=id=>document.getElementById(id);
-const base="https://github.com/a22856579/-/issues";
-const api="https://api.github.com/repos/a22856579/-/issues";
-let issues=[], loading=false;
-const draftKey="github-issue-edit-drafts-v1";
-let drafts={}, editingNumber=null;
-try { drafts=JSON.parse(localStorage.getItem(draftKey)||"{}"); } catch { drafts={}; }
-function saveDrafts() {
-  try { localStorage.setItem(draftKey,JSON.stringify(drafts)); return true; }
-  catch { alert("無法儲存本機草稿。"); return false; }
-}
+const relay=(window.CASE_API_BASE||"").replace(/\/$/,"");
+const publicApi="https://api.github.com/repos/a22856579/-/issues";
+let issues=[], loading=false, editing=null, rawMode=false;
 function el(tag,text,cls) {
   const n=document.createElement(tag);
   if(text!==undefined)n.textContent=text;
   if(cls)n.className=cls;
   return n;
 }
-function field(body,label) {
-  const lines=(body||"").split(/\r?\n/), i=lines.findIndex(l=>l.trim()==="### "+label);
-  if(i<0)return "";
-  for(const l of lines.slice(i+1)) {
-    if(l.trim().startsWith("#"))return "";
-    if(l.trim())return l.trim();
+function sections(body) {
+  const text=(body||"").replace(/\r\n/g,"\n"), result={};
+  const names=["負責人","截止日期","處理進度","案件備註"];
+  for(let i=0;i<names.length;i++) {
+    const marker="### "+names[i]+"\n\n", start=text.indexOf(marker);
+    if(start<0)return null;
+    const next=i+1<names.length?text.indexOf("\n\n### "+names[i+1]+"\n\n",start+marker.length):text.length;
+    if(next<0)return null;
+    result[names[i]]=text.slice(start+marker.length,next);
   }
-  return "";
+  return result;
 }
-function link(text,url,cls) {
-  const a=el("a",text,cls); a.href=url; a.target="_blank"; a.rel="noopener"; return a;
+function format(s) {
+  return "### 負責人\n\n"+s["負責人"]+"\n\n### 截止日期\n\n"+s["截止日期"]+
+    "\n\n### 處理進度\n\n"+s["處理進度"]+"\n\n### 案件備註\n\n"+s["案件備註"];
 }
 function render() {
   const metrics=[["全部案件",issues.length,"共用清單"],["未結案",issues.filter(i=>i.state==="open").length,"尚未關閉"],
@@ -37,16 +34,12 @@ function render() {
   const q=$("search").value.trim().toLowerCase(), state=$("state").value;
   const list=issues.filter(i=>(!state||i.state===state) && (i.title+" "+i.number).toLowerCase().includes(q));
   $("rows").replaceChildren(...list.map(i=>{
-    const draft=drafts[i.number];
-    const tr=el("tr"), name=el("td",draft?.title||i.title), op=el("td");
+    const s=sections(i.body)||{}, tr=el("tr"), name=el("td",i.title), op=el("td");
     name.append(el("div","#"+i.number,"caseid"));
-    if(draft) name.append(el("div","本機草稿","soon"));
-    op.append(link("編輯草稿","#","rowbtn"));
-    op.firstChild.onclick=e=>{e.preventDefault(); openEdit(i);};
-    const body=draft?.body??i.body;
-    const stateText=i.state==="closed"?"已結案":field(body,"處理進度")||"未結案";
-    tr.append(name,el("td",stateText),el("td",field(body,"負責人")||i.assignees?.map(a=>a.login).join("、")||"未指派"),
-      el("td",field(body,"截止日期")||"未設定"),op); return tr;
+    const b=el("button","編輯","rowbtn"); b.type="button"; b.onclick=()=>openEdit(i); op.append(b);
+    tr.append(name,el("td",i.state==="closed"?"已結案":s["處理進度"]||"未結案"),
+      el("td",s["負責人"]||i.assignees?.map(a=>a.login).join("、")||"未指派"),
+      el("td",s["截止日期"]||"未設定"),op); return tr;
   }));
   $("count").textContent="顯示 "+list.length+" 筆，共 "+issues.length+" 筆";
 }
@@ -54,68 +47,66 @@ async function refresh() {
   if(loading)return;
   loading=true; $("refresh").disabled=true;
   try {
-    const all=[];
-    for(let p=1;p<=10;p++) {
-      const r=await fetch(api+"?state=all&per_page=100&page="+p);
-      if(!r.ok)throw Error(r.status===403||r.status===429?"GitHub 讀取次數暫時受限，請稍後再試。":"無法讀取公開 Issues，請確認儲存庫與 Issues 已啟用。");
-      const batch=await r.json();
-      all.push(...batch.filter(i=>!i.pull_request));
-      if(batch.length<100)break;
-      if(p===10)throw Error("案件數量超過網頁讀取範圍，請至 GitHub Issues 查看。");
-    }
-    issues=all;
-    let changed=false;
-    for(const i of issues) {
-      if(drafts[i.number] && drafts[i.number].title===i.title && drafts[i.number].body===(i.body||"")) {
-        delete drafts[i.number]; changed=true;
+    let all=[];
+    if(relay) {
+      const r=await fetch(relay+"/issues",{cache:"no-store"});
+      if(!r.ok)throw Error("共用服務讀取失敗。");
+      all=await r.json();
+      if(!Array.isArray(all))throw Error("共用服務回傳格式錯誤。");
+    } else {
+      for(let p=1;p<=10;p++) {
+        const r=await fetch(publicApi+"?state=all&per_page=100&page="+p);
+        if(!r.ok)throw Error("無法讀取公開 Issues，請稍後重試。");
+        const batch=await r.json(); all.push(...batch.filter(i=>!i.pull_request));
+        if(batch.length<100)break;
+        if(p===10)throw Error("案件超過網頁讀取範圍。");
       }
     }
-    if(changed) saveDrafts();
-    render(); $("connection").textContent="● 已連線"; $("message").textContent="";
-  } catch(e) { $("connection").textContent="● 讀取失敗"; $("message").textContent=e.message; }
-  finally { loading=false; $("refresh").disabled=false; }
+    issues=all; render();
+    $("connection").textContent=relay?"● 共用服務已連線":"● 公開清單";
+    $("message").textContent=relay?"":"尚未連接共用服務，目前僅可查看公開案件。";
+  } catch(e) {
+    $("connection").textContent="● 讀取失敗"; $("message").textContent=e.message;
+  } finally { loading=false; $("refresh").disabled=false; }
 }
-function openEdit(issue) {
-  editingNumber=issue.number;
-  const draft=drafts[issue.number];
-  $("editTitle").value=draft?.title??issue.title;
-  $("editBody").value=draft?.body??issue.body??"";
-  $("editGithub").href=base+"/"+issue.number;
-  $("editMessage").textContent="";
-  $("editDialog").showModal();
+function openEdit(issue=null) {
+  editing=issue;
+  const body=issue?.body||"", s=sections(body);
+  rawMode=!!issue && (!s || format(s)!==body.replace(/\r\n/g,"\n") ||
+    !["待處理","處理中","待回覆"].includes(s["處理進度"]));
+  $("structured").hidden=rawMode; $("rawLabel").hidden=!rawMode;
+  $("formTitle").textContent=issue?"編輯案件":"新增案件";
+  $("title").value=issue?.title||"";
+  $("owner").value=s?.["負責人"]||"";
+  $("due").value=s?.["截止日期"]||"";
+  $("progress").value=s?.["處理進度"]||"待處理";
+  $("notes").value=s?.["案件備註"]||"";
+  $("rawBody").value=body; $("editState").value=issue?.state||"open";
+  $("formMessage").textContent=relay?"":"尚未連接共用服務，無法儲存至 GitHub。";
+  $("save").disabled=!relay;
+  $("editor").showModal();
 }
-$("editClose").onclick=()=>$("editDialog").close();
-$("editForm").onsubmit=e=>{
-  e.preventDefault();
-  const title=$("editTitle").value.trim(); if(!title)return;
-  const old=drafts[editingNumber];
-  drafts[editingNumber]={title,body:$("editBody").value};
-  if(!saveDrafts()) { if(old)drafts[editingNumber]=old; else delete drafts[editingNumber]; return; }
-  render(); $("editMessage").textContent="已存本機草稿，尚未同步至 GitHub。";
-};
-$("discardEdit").onclick=()=>{
-  if(!confirm("確定捨棄本機草稿？"))return;
-  delete drafts[editingNumber]; saveDrafts(); $("editDialog").close(); render();
-};
-async function copyField(id) {
-  const node=$(id);
-  try { await navigator.clipboard.writeText(node.value); $("editMessage").textContent="已複製，可到 GitHub 貼上。"; }
-  catch { node.focus(); node.select(); $("editMessage").textContent="請手動複製已選取的文字。"; }
-}
-$("copyTitle").onclick=()=>copyField("editTitle");
-$("copyBody").onclick=()=>copyField("editBody");
-$("add").onclick=()=>{$("form").reset();$("editor").showModal();};
-$("close").onclick=()=>$("editor").close();
-$("form").onsubmit=e=>{
-  e.preventDefault();
+$("form").onsubmit=async e=>{
+  e.preventDefault(); if(!relay)return;
   const title=$("title").value.trim(); if(!title)return;
-  const body="### 負責人\n\n"+$("owner").value+"\n\n### 截止日期\n\n"+$("due").value+
-    "\n\n### 處理進度\n\n"+$("progress").value+"\n\n### 案件備註\n\n"+$("notes").value;
-  const url=base+"/new?"+new URLSearchParams({title,body});
-  const a=link("",url,""); document.body.append(a); a.click(); a.remove();
-  $("editor").close(); $("message").textContent="請在 GitHub 送出案件，完成後按重新整理。";
+  const body=rawMode?$("rawBody").value:format({"負責人":$("owner").value.trim(),
+    "截止日期":$("due").value,"處理進度":$("progress").value,"案件備註":$("notes").value});
+  const payload={title,body,state:$("editState").value};
+  if(editing)payload.updated_at=editing.updated_at;
+  $("save").disabled=true; $("formMessage").textContent="正在同步…";
+  try {
+    const r=await fetch(relay+"/issues"+(editing?"/"+editing.number:""),{
+      method:editing?"PATCH":"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)
+    });
+    if(r.status===409)throw Error("案件已被其他人修改。請保留內容，關閉後重新讀取比對。");
+    if(!r.ok)throw Error("同步失敗，請稍後重試。");
+    $("editor").close(); await refresh();
+  } catch(e) { $("formMessage").textContent=e.message; }
+  finally { $("save").disabled=false; }
 };
+$("add").onclick=()=>openEdit();
+$("close").onclick=$("cancel").onclick=()=>$("editor").close();
 $("refresh").onclick=refresh;
 $("search").oninput=$("state").onchange=render;
 render(); refresh();
-setInterval(()=>{if(!document.hidden)refresh();},300000);
+setInterval(()=>{if(!document.hidden && !$("editor").open)refresh();},relay?30000:300000);
