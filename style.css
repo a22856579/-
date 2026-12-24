@@ -9,3 +9,4 @@ footer a{color:#245bb1}
 a.casename,a.rowbtn{text-decoration:none}
 a.casename:hover,a.rowbtn:hover{text-decoration:underline}
 .actions{flex-wrap:wrap}
+body{background:#f3f6fa;color:#25344b}
