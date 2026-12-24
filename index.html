@@ -1,39 +1,29 @@
 <!DOCTYPE html>
-<html lang="zh-Hant">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>案件追蹤工作台</title>
-  <link rel="stylesheet" href="style.css">
-</head>
-<body>
-<header class="top">
-  <div class="brand"><span class="mark">案</span><div>案件追蹤工作台<small>CASE WORKSPACE</small></div></div>
-  <span class="local" id="connection">● 讀取中</span>
-</header>
+<html lang="zh-Hant"><head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>案件追蹤工作台</title><link rel="stylesheet" href="style.css">
+</head><body>
+<header class="top"><div class="brand"><span class="mark">案</span><div>案件追蹤工作台<small>CASE WORKSPACE</small></div></div><span class="local" id="connection">● 讀取中</span></header>
 <main>
-  <section class="intro">
-    <div><div class="eyebrow">工作總覽</div><h1>案件追蹤</h1><p>共用 GitHub Issues 案件清單。</p></div>
-    <a class="primary actionlink" id="newIssue" target="_blank" rel="noopener">＋ 新增案件</a>
-  </section>
-  <section class="stats" id="stats" aria-label="案件統計"></section>
-  <section class="panel">
-    <div class="panelhead">
-      <div><h2>案件清單</h2><p id="count">正在讀取案件</p></div>
-      <button class="secondary" id="refresh">重新整理</button>
-    </div>
-    <div class="filters">
-      <input id="search" type="search" placeholder="搜尋案件名稱、編號或負責人" aria-label="搜尋案件">
-      <select id="state" aria-label="依狀態篩選"><option value="">所有狀態</option><option value="open">未結案</option><option value="closed">已結案</option></select>
-    </div>
-    <div class="tablewrap">
-      <table><thead><tr><th>案件</th><th>狀態</th><th>負責人</th><th>截止日期</th><th>操作</th></tr></thead><tbody id="rows"></tbody></table>
-    </div>
-    <div class="empty" id="empty" hidden><h3>沒有符合的案件</h3><p>新增案件或調整搜尋條件。</p></div>
-    <p id="error" class="late" role="alert" hidden></p>
-  </section>
-  <footer>新增與修改會開啟 GitHub。清單每 10 分鐘自動更新。<br><a id="allIssues" target="_blank" rel="noopener">開啟 GitHub Issues ↗</a></footer>
+<section class="intro"><div><div class="eyebrow">共用工作區</div><h1>案件追蹤</h1><p>共用 GitHub Issues 案件清單。</p></div><button class="primary" id="add">＋ 新增案件</button></section>
+<section class="stats" id="stats"></section>
+<section class="panel">
+<div class="panelhead"><div><h2>案件清單</h2><p id="count">讀取中</p></div><button class="secondary" id="refresh">重新整理</button></div>
+<div class="filters"><input id="search" type="search" placeholder="搜尋案件名稱或編號" aria-label="搜尋案件"><select id="state" aria-label="狀態"><option value="">所有狀態</option><option value="open">未結案</option><option value="closed">已結案</option></select></div>
+<div class="tablewrap"><table><thead><tr><th>案件</th><th>狀態</th><th>負責人</th><th>截止日期</th><th>操作</th></tr></thead><tbody id="rows"></tbody></table></div>
+<p id="message" role="status"></p>
+</section>
+<footer>新增與修改需在 GitHub 確認送出。清單每 5 分鐘更新，也可手動重新整理。<br><a href="https://github.com/a22856579/-/issues" target="_blank" rel="noopener">開啟 GitHub Issues ↗</a></footer>
 </main>
+<dialog id="editor"><form id="form">
+<div class="dialoghead"><h2>新增案件</h2><button type="button" class="icon" id="close" aria-label="關閉">×</button></div>
+<label>案件名稱 <input id="title" required maxlength="256"></label>
+<label>負責人 <input id="owner" maxlength="60"></label>
+<label>截止日期 <input id="due" type="date"></label>
+<label>處理進度 <select id="progress"><option>待處理</option><option>處理中</option><option>待回覆</option></select></label>
+<label>案件備註 <textarea id="notes" rows="4" maxlength="5000"></textarea></label>
+<p class="statnote">下一步會開啟 GitHub，請在該頁送出案件。</p>
+<div class="actions"><button type="submit" class="primary">前往 GitHub 送出</button></div>
+</form></dialog>
 <script src="app.js"></script>
-</body>
-</html>
+</body></html>
