@@ -13,7 +13,7 @@
 <div class="tablewrap"><table><thead><tr><th>案件</th><th>狀態</th><th>負責人</th><th>截止日期</th><th>操作</th></tr></thead><tbody id="rows"></tbody></table></div>
 <p id="message" role="status"></p>
 </section>
-<footer>新增與修改需在 GitHub 確認送出。清單每 5 分鐘更新，也可手動重新整理。<br><a href="https://github.com/a22856579/-/issues" target="_blank" rel="noopener">開啟 GitHub Issues ↗</a></footer>
+<footer>編輯草稿僅存於本機。送出至 GitHub 後，其他人才能看到更新。<br>清單每 5 分鐘更新，也可手動重新整理。<br><a href="https://github.com/a22856579/-/issues" target="_blank" rel="noopener">開啟 GitHub Issues ↗</a></footer>
 </main>
 <dialog id="editor"><form id="form">
 <div class="dialoghead"><h2>新增案件</h2><button type="button" class="icon" id="close" aria-label="關閉">×</button></div>
@@ -24,6 +24,16 @@
 <label>案件備註 <textarea id="notes" rows="4" maxlength="5000"></textarea></label>
 <p class="statnote">下一步會開啟 GitHub，請在該頁送出案件。</p>
 <div class="actions"><button type="submit" class="primary">前往 GitHub 送出</button></div>
+</form></dialog>
+<dialog id="editDialog"><form id="editForm">
+<div class="dialoghead"><h2>編輯案件草稿</h2><button type="button" class="icon" id="editClose" aria-label="關閉">×</button></div>
+<label>案件標題 <input id="editTitle" required maxlength="256"></label>
+<label>案件內容 <textarea id="editBody" rows="12"></textarea></label>
+<p class="statnote">儲存草稿後，可複製內容並到 GitHub 的案件頁貼上、儲存。</p>
+<div class="actions"><button type="submit" class="primary">儲存本機草稿</button></div>
+<div class="actions"><button type="button" class="secondary" id="discardEdit">捨棄草稿</button><button type="button" class="secondary" id="copyTitle">複製標題</button><button type="button" class="secondary" id="copyBody">複製內容</button></div>
+<div class="actions"><a id="editGithub" class="primary actionlink" target="_blank" rel="noopener">開啟 GitHub 案件 ↗</a></div>
+<p id="editMessage" class="statnote" role="status"></p>
 </form></dialog>
 <script src="app.js"></script>
 </body></html>

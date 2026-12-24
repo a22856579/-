@@ -21,3 +21,8 @@ td{border-color:#333}
 .badge{background:color-mix(in srgb,var(--fg) 22%,#151515);color:#fff;border:1px solid color-mix(in srgb,var(--fg) 55%,#aaa)}
 .emptyicon{color:#9aaac0}
 dialog::backdrop{background:#000a}
+.actionlink{display:inline-block;text-decoration:none;white-space:nowrap}
+footer a{color:#93baff}
+a.casename,a.rowbtn{text-decoration:none}
+a.casename:hover,a.rowbtn:hover{text-decoration:underline}
+.actions{flex-wrap:wrap}

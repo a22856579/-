@@ -2,6 +2,13 @@ const $=id=>document.getElementById(id);
 const base="https://github.com/a22856579/-/issues";
 const api="https://api.github.com/repos/a22856579/-/issues";
 let issues=[], loading=false;
+const draftKey="github-issue-edit-drafts-v1";
+let drafts={}, editingNumber=null;
+try { drafts=JSON.parse(localStorage.getItem(draftKey)||"{}"); } catch { drafts={}; }
+function saveDrafts() {
+  try { localStorage.setItem(draftKey,JSON.stringify(drafts)); return true; }
+  catch { alert("無法儲存本機草稿。"); return false; }
+}
 function el(tag,text,cls) {
   const n=document.createElement(tag);
   if(text!==undefined)n.textContent=text;
@@ -30,12 +37,16 @@ function render() {
   const q=$("search").value.trim().toLowerCase(), state=$("state").value;
   const list=issues.filter(i=>(!state||i.state===state) && (i.title+" "+i.number).toLowerCase().includes(q));
   $("rows").replaceChildren(...list.map(i=>{
-    const tr=el("tr"), name=el("td",i.title), op=el("td");
+    const draft=drafts[i.number];
+    const tr=el("tr"), name=el("td",draft?.title||i.title), op=el("td");
     name.append(el("div","#"+i.number,"caseid"));
-    op.append(link("開啟／修改 ↗",base+"/"+i.number,"rowbtn"));
-    const stateText=i.state==="closed"?"已結案":field(i.body,"處理進度")||"未結案";
-    tr.append(name,el("td",stateText),el("td",field(i.body,"負責人")||i.assignees?.map(a=>a.login).join("、")||"未指派"),
-      el("td",field(i.body,"截止日期")||"未設定"),op); return tr;
+    if(draft) name.append(el("div","本機草稿","soon"));
+    op.append(link("編輯草稿","#","rowbtn"));
+    op.firstChild.onclick=e=>{e.preventDefault(); openEdit(i);};
+    const body=draft?.body??i.body;
+    const stateText=i.state==="closed"?"已結案":field(body,"處理進度")||"未結案";
+    tr.append(name,el("td",stateText),el("td",field(body,"負責人")||i.assignees?.map(a=>a.login).join("、")||"未指派"),
+      el("td",field(body,"截止日期")||"未設定"),op); return tr;
   }));
   $("count").textContent="顯示 "+list.length+" 筆，共 "+issues.length+" 筆";
 }
@@ -52,10 +63,47 @@ async function refresh() {
       if(batch.length<100)break;
       if(p===10)throw Error("案件數量超過網頁讀取範圍，請至 GitHub Issues 查看。");
     }
-    issues=all; render(); $("connection").textContent="● 已連線"; $("message").textContent="";
+    issues=all;
+    let changed=false;
+    for(const i of issues) {
+      if(drafts[i.number] && drafts[i.number].title===i.title && drafts[i.number].body===(i.body||"")) {
+        delete drafts[i.number]; changed=true;
+      }
+    }
+    if(changed) saveDrafts();
+    render(); $("connection").textContent="● 已連線"; $("message").textContent="";
   } catch(e) { $("connection").textContent="● 讀取失敗"; $("message").textContent=e.message; }
   finally { loading=false; $("refresh").disabled=false; }
 }
+function openEdit(issue) {
+  editingNumber=issue.number;
+  const draft=drafts[issue.number];
+  $("editTitle").value=draft?.title??issue.title;
+  $("editBody").value=draft?.body??issue.body??"";
+  $("editGithub").href=base+"/"+issue.number;
+  $("editMessage").textContent="";
+  $("editDialog").showModal();
+}
+$("editClose").onclick=()=>$("editDialog").close();
+$("editForm").onsubmit=e=>{
+  e.preventDefault();
+  const title=$("editTitle").value.trim(); if(!title)return;
+  const old=drafts[editingNumber];
+  drafts[editingNumber]={title,body:$("editBody").value};
+  if(!saveDrafts()) { if(old)drafts[editingNumber]=old; else delete drafts[editingNumber]; return; }
+  render(); $("editMessage").textContent="已存本機草稿，尚未同步至 GitHub。";
+};
+$("discardEdit").onclick=()=>{
+  if(!confirm("確定捨棄本機草稿？"))return;
+  delete drafts[editingNumber]; saveDrafts(); $("editDialog").close(); render();
+};
+async function copyField(id) {
+  const node=$(id);
+  try { await navigator.clipboard.writeText(node.value); $("editMessage").textContent="已複製，可到 GitHub 貼上。"; }
+  catch { node.focus(); node.select(); $("editMessage").textContent="請手動複製已選取的文字。"; }
+}
+$("copyTitle").onclick=()=>copyField("editTitle");
+$("copyBody").onclick=()=>copyField("editBody");
 $("add").onclick=()=>{$("form").reset();$("editor").showModal();};
 $("close").onclick=()=>$("editor").close();
 $("form").onsubmit=e=>{
