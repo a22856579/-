@@ -1,16 +1,16 @@
 # 本機案件追蹤工作台
 
-在電腦開啟白底工作台，透過 GitHub CLI 讀寫 `a22856579/-` 的 Issues。每次儲存會直接送到 GitHub，清單每 30 秒重新讀取。
+在電腦開啟白底工作台。即使尚未安裝 GitHub CLI，也可以先新增及編輯本機草稿。CLI 登入後可將草稿同步至 `a22856579/-` 的 Issues。
 
 ## 第一次使用 Windows
 
 1. 安裝 [Node.js LTS](https://nodejs.org/en/download)。
-2. 安裝 [GitHub CLI](https://cli.github.com/)。
-3. 在終端機執行 `gh auth login`，依 GitHub CLI 的登入流程登入具有此儲存庫使用權的帳號。Chrome 已登入不代表 CLI 已登入。
-4. 雙擊 `start-local.bat`。
-5. 在瀏覽器開啟 http://127.0.0.1:8000/ 。
+2. 雙擊 `start-local.bat`。
+3. 在瀏覽器開啟 http://127.0.0.1:8000/ 。
+4. 若要同步 GitHub，安裝 [GitHub CLI](https://cli.github.com/)，在終端機執行 `gh auth login`，依登入流程使用具有此儲存庫使用權的帳號。Chrome 已登入不代表 CLI 已登入。
+5. 回到工作台按「同步草稿」。
 
-保持啟動視窗開啟。關閉視窗即可停止本機工作台。
+保持啟動視窗開啟。關閉自行啟動的視窗即可停止本機工作台。草稿保存在目前瀏覽器，清除瀏覽器資料可能使草稿消失。
 
 ## 使用範圍
 

@@ -8,7 +8,7 @@
 <section class="intro"><div><div class="eyebrow">共用工作區</div><h1>案件追蹤</h1><p>在工作台新增、編輯及查看案件。</p></div><button class="primary" id="add">＋ 新增案件</button></section>
 <section class="stats" id="stats"></section>
 <section class="panel">
-<div class="panelhead"><div><h2>案件清單</h2><p id="count">讀取中</p></div><button class="secondary" id="refresh">重新整理</button></div>
+<div class="panelhead"><div><h2>案件清單</h2><p id="count">讀取中</p></div><div class="backup"><button class="primary" id="sync" hidden>同步草稿</button><button class="secondary" id="refresh">重新整理</button></div></div>
 <div class="filters"><input id="search" type="search" placeholder="搜尋案件名稱或編號" aria-label="搜尋案件"><select id="state" aria-label="狀態"><option value="">所有狀態</option><option value="open">未結案</option><option value="closed">已結案</option></select></div>
 <div class="tablewrap"><table><thead><tr><th>案件</th><th>狀態</th><th>負責人</th><th>截止日期</th><th>操作</th></tr></thead><tbody id="rows"></tbody></table></div>
 <p id="message" role="status"></p>

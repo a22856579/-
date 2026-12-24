@@ -6,11 +6,5 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
-where gh >nul 2>nul
-if errorlevel 1 (
-  echo Please install GitHub CLI first.
-  pause
-  exit /b 1
-)
 node server.js
 pause
