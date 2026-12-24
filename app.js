@@ -9,7 +9,7 @@ function el(tag,text,cls) {
   return n;
 }
 function valid(c) {
-  return c && typeof c.id==="string" && Number.isSafeInteger(c.number) &&
+  return c && typeof c.id==="string" && (Number.isSafeInteger(c.number) || typeof c.number==="string") &&
     typeof c.title==="string" && typeof c.body==="string" && ["open","closed"].includes(c.state);
 }
 function save(next) {
@@ -71,7 +71,7 @@ $("form").onsubmit=e=>{
   const body=rawMode?$("rawBody").value:format({"負責人":$("owner").value.trim(),
     "截止日期":$("due").value,"處理進度":$("progress").value,"案件備註":$("notes").value});
   const id=editing?.id||globalThis.crypto?.randomUUID?.()||Date.now()+"-"+Math.random();
-  const number=editing?.number||Math.max(0,...cases.map(c=>c.number))+1;
+  const number=editing?.number||Math.max(0,...cases.map(c=>c.number).filter(Number.isSafeInteger))+1;
   const item={id,number,title,body,state:$("editState").value};
   const next=editing?cases.map(c=>c.id===id?item:c):[item,...cases];
   if(save(next)) { $("editor").close(); $("message").textContent="已儲存至此瀏覽器。"; }
@@ -104,6 +104,18 @@ try {
     const data=JSON.parse(saved);
     if(!Array.isArray(data)||!data.every(valid))throw Error();
     cases=data; initialized=true;
+  } else {
+    const old=JSON.parse(localStorage.getItem("case-workspace-v1")||"null");
+    if(Array.isArray(old) && old.length) {
+      const migrated=old.filter(c=>c && typeof c.name==="string").map((c,i)=>({
+        id:typeof c.id==="string"?c.id:"legacy-"+i,
+        number:typeof c.number==="string" && c.number?c.number:i+1,
+        title:c.name,state:c.status==="已完成"?"closed":"open",
+        body:format({"負責人":c.owner||"","截止日期":c.due||"",
+          "處理進度":c.status==="已完成"?"待處理":c.status||"待處理","案件備註":c.notes||""})
+      }));
+      if(migrated.every(valid))save(migrated);
+    }
   }
 } catch { $("message").textContent="無法讀取本機資料，請檢查瀏覽器儲存設定。"; }
 render();
