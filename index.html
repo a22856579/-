@@ -1,33 +1,28 @@
 <!DOCTYPE html>
-<html lang="zh-Hant"><head>
-<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>案件追蹤工作台</title><link rel="stylesheet" href="style.css">
-</head><body>
-<header class="top"><div class="brand"><span class="mark">案</span><div>案件追蹤工作台<small>CASE WORKSPACE</small></div></div><span class="local">● 瀏覽器本機儲存</span></header>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>案件追蹤工作台</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top"><div class="brand"><span class="mark">案</span><div>案件追蹤工作台<small>CASE WORKSPACE</small></div></div><span class="local">● 本機工作區</span></header>
 <main>
-<section class="intro"><div><div class="eyebrow">本機工作區</div><h1>案件追蹤</h1><p>在工作台新增、編輯及查看案件。資料儲存在此瀏覽器。</p></div><button class="primary" id="add">＋ 新增案件</button></section>
-<section class="stats" id="stats"></section>
-<section class="panel">
-<div class="panelhead"><div><h2>案件清單</h2><p id="count">讀取中</p></div><div class="backup"><button class="secondary" id="import">匯入</button><button class="secondary" id="export">匯出</button><input id="file" type="file" accept=".json,application/json" hidden></div></div>
-<div class="filters"><input id="search" type="search" placeholder="搜尋案件名稱或編號" aria-label="搜尋案件"><select id="state" aria-label="狀態"><option value="">所有狀態</option><option value="open">未結案</option><option value="closed">已結案</option></select></div>
+<section class="intro"><div><div class="eyebrow">工作總覽</div><h1>案件追蹤</h1><p>掌握案件進度、負責人與重要期限。</p></div><button class="primary" id="add">＋ 新增案件</button></section>
+<section class="stats" id="stats" aria-label="案件統計"></section>
+<section class="panel"><div class="panelhead"><div><h2>案件清單</h2><p id="count"></p></div><div class="backup"><button class="secondary" id="import">匯入</button><button class="secondary" id="export">匯出</button><input id="file" type="file" accept=".json,application/json" hidden></div></div>
+<div class="filters"><input id="search" type="search" placeholder="搜尋案件名稱、編號或負責人" aria-label="搜尋案件"><select id="statusFilter" aria-label="依狀態篩選"><option value="">所有狀態</option></select><select id="sort" aria-label="排序方式"><option value="due">期限由近到遠</option><option value="new">最近新增</option></select></div>
 <div class="tablewrap"><table><thead><tr><th>案件</th><th>狀態</th><th>負責人</th><th>截止日期</th><th>操作</th></tr></thead><tbody id="rows"></tbody></table></div>
-<p id="message" role="status"></p>
-</section>
-<footer>資料僅儲存在目前瀏覽器。手機與電腦不會自動同步，建議定期匯出備份。</footer>
+<div id="empty" class="empty" hidden><div class="emptyicon">▤</div><h3>沒有符合的案件</h3><p>新增案件開始追蹤，或調整搜尋條件。</p></div>
+</section><footer>資料儲存在此瀏覽器中。建議定期匯出備份。</footer>
 </main>
-<dialog id="editor"><form id="form">
-<div class="dialoghead"><h2 id="formTitle">新增案件</h2><button type="button" class="icon" id="close" aria-label="關閉">×</button></div>
-<label>案件名稱 <input id="title" required maxlength="256"></label>
-<div id="structured">
-<label>負責人 <input id="owner" maxlength="60"></label>
-<label>截止日期 <input id="due" type="date"></label>
-<label>處理進度 <select id="progress"><option>待處理</option><option>處理中</option><option>待回覆</option></select></label>
-<label>案件備註 <textarea id="notes" rows="4" maxlength="5000"></textarea></label>
-</div>
-<label id="rawLabel" hidden>原始案件內容 <textarea id="rawBody" rows="10"></textarea></label>
-<label>結案狀態 <select id="editState"><option value="open">未結案</option><option value="closed">已結案</option></select></label>
-<p id="formMessage" role="status"></p>
-<div class="actions"><button type="button" class="secondary delete" id="delete" hidden>刪除案件</button><button type="button" class="secondary" id="cancel">取消</button><button type="submit" class="primary" id="save">儲存案件</button></div>
-</form></dialog>
+<dialog id="editor"><form id="caseForm"><div class="dialoghead"><h2 id="formTitle">新增案件</h2><button type="button" id="close" class="icon" aria-label="關閉">×</button></div>
+<label>案件名稱 <input id="name" required maxlength="100" placeholder="例如：年度合約審查"></label>
+<div class="twocol"><label>案件編號 <input id="number" maxlength="40" placeholder="留空自動產生"></label><label>負責人 <input id="owner" maxlength="60" placeholder="輸入姓名"></label></div>
+<div class="twocol"><label>狀態 <select id="status"></select></label><label>截止日期 <input id="due" type="date"></label></div>
+<label>案件備註 <textarea id="notes" rows="4" maxlength="5000" placeholder="記錄處理進度或下一步"></textarea></label>
+<div class="actions"><button type="button" id="cancel" class="secondary">取消</button><button class="primary" type="submit">儲存案件</button></div></form></dialog>
+<dialog id="detail"><div class="dialoghead"><h2>案件詳細資料</h2><button class="icon" id="detailClose" aria-label="關閉">×</button></div><div id="detailBody"></div><div class="actions"><button id="detailEdit" class="primary">編輯案件</button></div></dialog>
 <script src="app.js"></script>
 </body></html>
